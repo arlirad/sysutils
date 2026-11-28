@@ -18,10 +18,10 @@ effective UID 0, matching the syscall contract; a non-root call reports
 
 Detailed command documentation:
 
-- [`modopen`](../../docs/3/modopen.md)
-- [`modls`](../../docs/3/modls.md)
-- [`modclose`](../../docs/3/modclose.md)
-- [`modstat`](../../docs/3/modstat.md)
+- [`modopen`](../../docs/1/modopen.md)
+- [`modls`](../../docs/1/modls.md)
+- [`modclose`](../../docs/1/modclose.md)
+- [`modstat`](../../docs/1/modstat.md)
 
 Build and stage:
 
