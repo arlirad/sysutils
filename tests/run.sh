@@ -78,6 +78,7 @@ fi
 for pattern in "SYSUTILS_OK" "ID STATE FLAGS REFS DEPS SIZE NAME" "name: " \
     "modopen: /missing-module.o:" "runner: lifecycle module token " \
     "runner: lifecycle module closed" \
+    "runner: netctl control socket ready" \
     "modopen: /lib/sysutils-lifecycle.km: Operation not permitted"; do
     if ! grep -qF "$pattern" "$log"; then
         echo "sysutils smoke: missing output: $pattern" >&2

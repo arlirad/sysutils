@@ -267,6 +267,43 @@ int main(void) {
         return 24;
     }
 
+    char netctl_output[512] = {0};
+
+    char* netctl_show_argv[]    = {(char*) "netctl", (char*) "show", NULL};
+    char* netctl_link_argv[]    = {(char*) "netctl", (char*) "link", NULL};
+    char* netctl_addr_argv[]    = {(char*) "netctl", (char*) "addr", NULL};
+    char* netctl_missing_argv[] = {(char*) "netctl",  (char*) "link", (char*) "set",
+                                   (char*) "missing", (char*) "up",   NULL};
+
+    if (run_capture("/bin/netctl", netctl_show_argv, netctl_output,
+                    sizeof netctl_output) != 0) {
+        printf("runner: netctl show failed\n");
+
+        return 25;
+    }
+
+    if (strstr(netctl_output, "index") == NULL ||
+        strstr(netctl_output, "prefix") == NULL) {
+        printf("runner: netctl output missing headers\n");
+
+        return 26;
+    }
+
+    if (run("/bin/netctl", netctl_link_argv) != 0 ||
+        run("/bin/netctl", netctl_addr_argv) != 0) {
+        printf("runner: netctl dump failed\n");
+
+        return 27;
+    }
+
+    if (run("/bin/netctl", netctl_missing_argv) != 1) {
+        printf("runner: netctl missing interface was not rejected\n");
+
+        return 28;
+    }
+
+    printf("runner: netctl control socket ready\n");
+
     printf("SYSUTILS_OK\n");
 
     return 0;
