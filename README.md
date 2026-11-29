@@ -15,8 +15,8 @@ command set.
 `modstat` and `modclose` accept either a module name or the stable
 `slot:generation` token printed by `modls`/`modopen`. All module-management
 tools require effective UID 0, matching the syscall contract; a non-root call
-reports `Operation not permitted`. `netctl` permits read-only dumps for any
-user and requires effective UID 0 for mutations.
+reports `Operation not permitted (error=EPERM)`. `netctl` permits read-only
+dumps for any user and requires effective UID 0 for mutations.
 
 Detailed command documentation:
 

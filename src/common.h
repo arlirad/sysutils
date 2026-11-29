@@ -41,8 +41,84 @@ static inline int su_version(const char* tool) {
     return 0;
 }
 
+#define SU_ERRNO_NAMES(X) \
+    X(EPERM)              \
+    X(ENOENT)             \
+    X(ESRCH)              \
+    X(EINTR)              \
+    X(EIO)                \
+    X(ENXIO)              \
+    X(E2BIG)              \
+    X(ENOEXEC)            \
+    X(EBADF)              \
+    X(ECHILD)             \
+    X(EAGAIN)             \
+    X(ENOMEM)             \
+    X(EACCES)             \
+    X(EFAULT)             \
+    X(EBUSY)              \
+    X(EEXIST)             \
+    X(EXDEV)              \
+    X(ENODEV)             \
+    X(ENOTDIR)            \
+    X(EISDIR)             \
+    X(EINVAL)             \
+    X(ENFILE)             \
+    X(EMFILE)             \
+    X(ENOTTY)             \
+    X(EFBIG)              \
+    X(ENOSPC)             \
+    X(ESPIPE)             \
+    X(EROFS)              \
+    X(EMLINK)             \
+    X(EPIPE)              \
+    X(EDOM)               \
+    X(ERANGE)             \
+    X(EDEADLK)            \
+    X(ENAMETOOLONG)       \
+    X(ENOSYS)             \
+    X(ENOTSOCK)           \
+    X(EPROTOTYPE)         \
+    X(ENOPROTOOPT)        \
+    X(EPROTONOSUPPORT)    \
+    X(EPFNOSUPPORT)       \
+    X(ENOTEMPTY)          \
+    X(ELOOP)              \
+    X(EOVERFLOW)          \
+    X(EADDRINUSE)         \
+    X(ENETUNREACH)        \
+    X(ENOTCONN)           \
+    X(EISCONN)            \
+    X(ECONNABORTED)       \
+    X(ECONNRESET)         \
+    X(ECONNREFUSED)       \
+    X(EAFNOSUPPORT)       \
+    X(EILSEQ)             \
+    X(ENOTSUP)            \
+    X(ETIMEDOUT)          \
+    X(EINPROGRESS)        \
+    X(EALREADY)           \
+    X(ECANCELED)
+
+static inline const char* su_errno_name(int error) {
+    switch (error) {
+#define SU_ERRNO_NAME_CASE(name) \
+    case name:                   \
+        return #name;
+        SU_ERRNO_NAMES(SU_ERRNO_NAME_CASE)
+#undef SU_ERRNO_NAME_CASE
+    default:
+        return "EUNKNOWN";
+    }
+}
+
+#undef SU_ERRNO_NAMES
+
 static inline int su_fail(const char* tool, const char* what, long error) {
-    fprintf(stderr, "%s: %s: %s\n", tool, what, strerror((int) -error));
+    const int code = (int) -error;
+
+    fprintf(stderr, "%s: %s: %s (error=%s)\n", tool, what, strerror(code),
+            su_errno_name(code));
 
     return SU_EXIT_FAILURE;
 }

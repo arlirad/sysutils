@@ -13,6 +13,7 @@
 #define LIFECYCLE_MODULE_NAME "sysutils-lifecycle.km"
 #define UNPRIVILEGED_UID 1u
 #define UNPRIVILEGED_GID 1u
+#define DENIAL_MARKER "error=EPERM"
 
 static char* const environment[] = {(char*) "PATH=/bin", NULL};
 
@@ -108,13 +109,13 @@ static int expect_denied(const char* path, char* const argv[], const char* tool)
         return 0;
     }
 
-    if (strstr(output, "Operation not permitted") == NULL) {
-        printf("runner: non-root %s missing EPERM: %s\n", tool, output);
+    if (strstr(output, DENIAL_MARKER) == NULL) {
+        printf("runner: non-root %s missing %s: %s\n", tool, DENIAL_MARKER, output);
 
         return 0;
     }
 
-    printf("runner: non-root %s denied: Operation not permitted\n", tool);
+    printf("runner: non-root %s denied: %s\n", tool, DENIAL_MARKER);
 
     return 1;
 }
