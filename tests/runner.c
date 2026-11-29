@@ -12,6 +12,7 @@
 #define LIFECYCLE_MODULE_PATH "/lib/sysutils-lifecycle.km"
 #define LIFECYCLE_MODULE_NAME "sysutils-lifecycle.km"
 #define UNPRIVILEGED_UID 1u
+#define UNPRIVILEGED_GID 1u
 
 static char* const environment[] = {(char*) "PATH=/bin", NULL};
 
@@ -35,24 +36,27 @@ static int run(const char* path, char* const argv[]) {
     return wait_child(pid);
 }
 
-static int run_as(const char* path, char* const argv[], unsigned uid) {
-    const int pid = fork();
-    if (pid < 0)
-        return -1;
+static void collect_output(int fd, char* output, size_t capacity) {
+    size_t used = 0;
 
-    if (pid == 0) {
-        if (seteuid(uid) != 0)
-            _exit(126);
+    while (used + 1 < capacity) {
+        const long got = read(fd, output + used, capacity - 1 - used);
+        if (got <= 0)
+            break;
 
-        execve(path, argv, environment);
-        _exit(127);
+        used += (size_t) got;
     }
 
-    return wait_child(pid);
+    output[used] = '\0';
+
+    char scratch[32];
+
+    while (read(fd, scratch, sizeof scratch) > 0) {
+    }
 }
 
-static int run_capture(const char* path, char* const argv[], char* output,
-                       size_t capacity) {
+static int run_capture_as(const char* path, char* const argv[], unsigned uid,
+                          char* output, size_t capacity) {
     int fds[2];
 
     if (capacity == 0 || pipe(fds) != 0)
@@ -69,10 +73,13 @@ static int run_capture(const char* path, char* const argv[], char* output,
     if (pid == 0) {
         close(fds[0]);
 
-        if (dup2(fds[1], STDOUT_FILENO) < 0)
+        if (dup2(fds[1], STDOUT_FILENO) < 0 || dup2(fds[1], STDERR_FILENO) < 0)
             _exit(126);
 
         close(fds[1]);
+
+        if (uid != 0 && (setgid(UNPRIVILEGED_GID) != 0 || setuid(uid) != 0))
+            _exit(126);
 
         execve(path, argv, environment);
         _exit(127);
@@ -80,28 +87,53 @@ static int run_capture(const char* path, char* const argv[], char* output,
 
     close(fds[1]);
 
-    size_t used = 0;
-
-    while (used + 1 < capacity) {
-        const long got = read(fds[0], output + used, capacity - 1 - used);
-        if (got <= 0)
-            break;
-
-        used += (size_t) got;
-    }
-
-    while (used + 1 >= capacity) {
-        char scratch[32];
-
-        if (read(fds[0], scratch, sizeof scratch) <= 0)
-            break;
-    }
-
-    output[used] = '\0';
+    collect_output(fds[0], output, capacity);
 
     close(fds[0]);
 
     return wait_child(pid);
+}
+
+static int run_capture(const char* path, char* const argv[], char* output,
+                       size_t capacity) {
+    return run_capture_as(path, argv, 0, output, capacity);
+}
+
+static int expect_denied(const char* path, char* const argv[], const char* tool) {
+    char output[256] = {0};
+
+    if (run_capture_as(path, argv, UNPRIVILEGED_UID, output, sizeof output) != 1) {
+        printf("runner: non-root %s did not fail\n", tool);
+
+        return 0;
+    }
+
+    if (strstr(output, "Operation not permitted") == NULL) {
+        printf("runner: non-root %s missing EPERM: %s\n", tool, output);
+
+        return 0;
+    }
+
+    printf("runner: non-root %s denied: Operation not permitted\n", tool);
+
+    return 1;
+}
+
+static int module_lists_equal(const astia_module_record*    left,
+                              const astia_module_list_info* left_info,
+                              const astia_module_record*    right,
+                              const astia_module_list_info* right_info) {
+    if (left_info->count != right_info->count || left_info->total != right_info->total)
+        return 0;
+
+    for (uint32_t i = 0; i < left_info->count; ++i) {
+        if (left[i].id.slot != right[i].id.slot ||
+            left[i].id.generation != right[i].id.generation ||
+            strcmp(left[i].name, right[i].name) != 0)
+            return 0;
+    }
+
+    return 1;
 }
 
 static int parse_token(const char* text, astia_module_id* out) {
@@ -137,10 +169,12 @@ static const astia_module_record* find_record(const astia_module_record* records
 }
 
 int main(void) {
-    astia_module_record    records[ASTIA_MODULE_LIST_MAX] = {};
-    astia_module_list_info info                           = {};
-    astia_module_stat      stat                           = {};
-    astia_module_id        opened                         = {};
+    astia_module_record    records[ASTIA_MODULE_LIST_MAX]  = {};
+    astia_module_record    snapshot[ASTIA_MODULE_LIST_MAX] = {};
+    astia_module_list_info info                            = {};
+    astia_module_list_info snapshot_info                   = {};
+    astia_module_stat      stat                            = {};
+    astia_module_id        opened                          = {};
 
     char token[64];
 
@@ -228,44 +262,59 @@ int main(void) {
         return 18;
     }
 
+    if (astia_modls(snapshot, ASTIA_MODULE_LIST_MAX, &snapshot_info) < 0) {
+        printf("runner: module list snapshot failed\n");
+
+        return 19;
+    }
+
+    if (!expect_denied("/bin/modls", ls, "modls"))
+        return 20;
+
+    if (!expect_denied("/bin/modstat", stat_argv, "modstat"))
+        return 21;
+
+    if (!expect_denied("/bin/modopen", lifecycle_open_argv, "modopen"))
+        return 22;
+
+    if (!expect_denied("/bin/modclose", close_argv, "modclose"))
+        return 23;
+
+    if (astia_modls(records, ASTIA_MODULE_LIST_MAX, &info) < 0 ||
+        !module_lists_equal(snapshot, &snapshot_info, records, &info)) {
+        printf("runner: non-root module attempts changed the module list\n");
+
+        return 24;
+    }
+
+    printf("runner: non-root module list unchanged\n");
+
     if (run("/bin/modclose", close_argv) != 0) {
         printf("runner: lifecycle modclose failed\n");
 
-        return 19;
+        return 25;
     }
 
     if (astia_modstat(&opened, &stat) != -ENOENT) {
         printf("runner: closed module still visible\n");
 
-        return 20;
+        return 26;
     }
 
     if (astia_modls(records, ASTIA_MODULE_LIST_MAX, &info) < 0 ||
         info.total != baseline) {
         printf("runner: module count did not return to baseline\n");
 
-        return 21;
+        return 27;
     }
 
     if (run("/bin/modstat", stat_argv) == 0) {
         printf("runner: modstat of a closed module unexpectedly succeeded\n");
 
-        return 22;
+        return 28;
     }
 
     printf("runner: lifecycle module closed\n");
-
-    if (run_as("/bin/modopen", lifecycle_open_argv, UNPRIVILEGED_UID) != 1) {
-        printf("runner: non-root modopen was not denied\n");
-
-        return 23;
-    }
-
-    if (run_as("/bin/modclose", close_argv, UNPRIVILEGED_UID) != 1) {
-        printf("runner: non-root modclose was not denied\n");
-
-        return 24;
-    }
 
     char netctl_output[512] = {0};
 
@@ -279,20 +328,20 @@ int main(void) {
                     sizeof netctl_output) != 0) {
         printf("runner: netctl show failed\n");
 
-        return 25;
+        return 29;
     }
 
     if (run("/bin/netctl", netctl_link_argv) != 0 ||
         run("/bin/netctl", netctl_addr_argv) != 0) {
         printf("runner: netctl dump failed\n");
 
-        return 27;
+        return 30;
     }
 
     if (run("/bin/netctl", netctl_missing_argv) != 1) {
         printf("runner: netctl missing interface was not rejected\n");
 
-        return 28;
+        return 31;
     }
 
     printf("runner: netctl control socket ready\n");

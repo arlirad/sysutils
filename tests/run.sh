@@ -81,16 +81,15 @@ for pattern in "SYSUTILS_OK" "ID STATE FLAGS REFS DEPS SIZE NAME" "name: " \
     "modopen: /missing-module.o:" "runner: lifecycle module token " \
     "runner: lifecycle module closed" \
     "runner: netctl control socket ready" \
-    "modopen: /lib/sysutils-lifecycle.km: Operation not permitted"; do
+    "runner: non-root modls denied: Operation not permitted" \
+    "runner: non-root modstat denied: Operation not permitted" \
+    "runner: non-root modopen denied: Operation not permitted" \
+    "runner: non-root modclose denied: Operation not permitted" \
+    "runner: non-root module list unchanged"; do
     if ! grep -qF "$pattern" "$log"; then
         echo "sysutils smoke: missing output: $pattern" >&2
         exit 1
     fi
 done
-
-if ! grep -Eq "modclose: [0-9]+:[0-9]+: Operation not permitted" "$log"; then
-    echo "sysutils smoke: missing non-root modclose denial" >&2
-    exit 1
-fi
 
 echo "sysutils smoke: PASS"
