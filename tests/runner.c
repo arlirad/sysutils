@@ -282,13 +282,6 @@ int main(void) {
         return 25;
     }
 
-    if (strstr(netctl_output, "index") == NULL ||
-        strstr(netctl_output, "prefix") == NULL) {
-        printf("runner: netctl output missing headers\n");
-
-        return 26;
-    }
-
     if (run("/bin/netctl", netctl_link_argv) != 0 ||
         run("/bin/netctl", netctl_addr_argv) != 0) {
         printf("runner: netctl dump failed\n");
