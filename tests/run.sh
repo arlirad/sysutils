@@ -59,7 +59,9 @@ cp "$build/runner" "$build/root/sbin/init"
 
 log=$build/qemu.log
 set +e
-timeout 120 "$qemu" -kernel "$kernel" -initrd "$build/initrd.cpio" \
+# CTest gives this test TIMEOUT 300; keep the script's own ceiling below it so a
+# real hang is reported by the script (status 124) instead of CTest killing it.
+timeout "${SYSUTILS_QEMU_TIMEOUT:-285}" "$qemu" -kernel "$kernel" -initrd "$build/initrd.cpio" \
     -serial "file:$log" \
     -display none \
     -monitor none \
