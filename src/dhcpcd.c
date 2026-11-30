@@ -549,6 +549,11 @@ static void log_dns(const struct lease* lease) {
     fprintf(stderr, "\n");
 }
 
+/*
+ * The resolver reads /etc/resolv.yaml, not the legacy /etc/resolv.conf.
+ * Keep the writer until dhcpcd learns the YAML file, but do not call it.
+ */
+#if 0
 static void write_resolv_conf(const struct lease* lease) {
     FILE* file = fopen("/etc/resolv.conf", "w");
 
@@ -565,6 +570,7 @@ static void write_resolv_conf(const struct lease* lease) {
 
     fclose(file);
 }
+#endif
 
 /* ---- DHCP ------------------------------------------------------------- */
 
@@ -867,7 +873,7 @@ static int run_dhcp(const struct link_info* link, int timeout_seconds,
     }
 
     log_dns(&lease);
-    write_resolv_conf(&lease);
+    // write_resolv_conf(&lease);  /* resolver reads /etc/resolv.yaml */
 
     struct in_addr address = {.s_addr = htonl(lease.address)};
     struct in_addr router  = {.s_addr = htonl(lease.router)};
