@@ -57,11 +57,13 @@ cp "$build/runner" "$build/root/sbin/init"
 (cd "$build/root" && find . -print |
     "$cpio" -o --format=newc --quiet) >"$build/initrd.cpio"
 
+initrd=$("$root/toolchain/compress-initrd.sh" "$build/initrd.cpio")
+
 log=$build/qemu.log
 set +e
 # CTest gives this test TIMEOUT 300; keep the script's own ceiling below it so a
 # real hang is reported by the script (status 124) instead of CTest killing it.
-timeout "${SYSUTILS_QEMU_TIMEOUT:-285}" "$qemu" -kernel "$kernel" -initrd "$build/initrd.cpio" \
+timeout "${SYSUTILS_QEMU_TIMEOUT:-285}" "$qemu" -kernel "$kernel" -initrd "$initrd" \
     -serial "file:$log" \
     -display none \
     -monitor none \
