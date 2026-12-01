@@ -5,7 +5,7 @@
 # per src/*.c, statically linked through libc.so and the Astia crt0.
 set -eu
 
-root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 sysroot=${ASTIA_SYSROOT:-/tmp/astia-zsh-build/sysroot}
 crt0=${1:-${ASTIA_CRT0:-/tmp/astia-zsh-build/astia/image/crt0.o}}
 clang=${CLANG:-clang}
@@ -28,7 +28,7 @@ fi
 mkdir -p "$out/obj" "$out/bin" "$out/.keys"
 source_manifest=$out/.keys/sources
 next_source_manifest=$source_manifest.$$
-for source in "$root"/utils/sysutils/src/*.c; do
+for source in "$root"/src/*.c; do
     basename "$source" .c
 done | sort -u >"$next_source_manifest"
 if [ -f "$source_manifest" ]; then
@@ -54,18 +54,17 @@ compile_flags() {
 
 toolchain_revision=$(
     {
-        sha256sum "$root/utils/sysutils/build.sh" \
-            "$root/toolchain/build-init-libc.sh" "$clang_path"
+        sha256sum "$root/build.sh" \ "$clang_path"
         "$clang" --version
         printf '%s\n' "$target" "$resource_dir" "$sysroot"
     } | sha256sum | awk '{print $1}'
 )
 
-for source in "$root"/utils/sysutils/src/*.c; do
+for source in "$root"/src/*.c; do
     name=$(basename "$source" .c)
     object_key=$(
         {
-            sha256sum "$source" "$root/utils/sysutils/src/common.h" \
+            sha256sum "$source" "$root/src/common.h" \
                 "$sysroot/lib/libastia_libc.a" "$sysroot/lib/libc.so"
             printf '%s\n' "$toolchain_revision"
         } | sha256sum | awk '{print $1}'
@@ -73,7 +72,7 @@ for source in "$root"/utils/sysutils/src/*.c; do
     if [ ! -f "$out/obj/$name.o" ] ||
         [ ! -f "$out/obj/$name.o.key" ] ||
         [ "$(cat "$out/obj/$name.o.key")" != "$object_key" ]; then
-        compile_flags -I"$root/utils/sysutils/src" -c "$source" -o "$out/obj/$name.o"
+        compile_flags -I"$root/src" -c "$source" -o "$out/obj/$name.o"
         printf '%s\n' "$object_key" >"$out/obj/$name.o.key"
     fi
     link_key=$(
