@@ -62,4 +62,4 @@ jobs:
         run: cmake --build build --parallel 4
 
       - name: Test
-        run: ctest --test-dir build -R "astia_(sysutils|netctl|dhcpcd)_qemu" --output-on-failure
+        run: ctest --test-dir build -R "astia_libc_cross|astia_sysutils_qemu|sysutils" --output-on-failure

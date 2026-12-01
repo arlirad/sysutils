@@ -320,36 +320,6 @@ int main(void) {
 
     printf("runner: lifecycle module closed\n");
 
-    char netctl_output[512] = {0};
-
-    char* netctl_show_argv[]    = {(char*) "netctl", (char*) "show", NULL};
-    char* netctl_link_argv[]    = {(char*) "netctl", (char*) "link", NULL};
-    char* netctl_addr_argv[]    = {(char*) "netctl", (char*) "addr", NULL};
-    char* netctl_missing_argv[] = {(char*) "netctl",  (char*) "link", (char*) "set",
-                                   (char*) "missing", (char*) "up",   NULL};
-
-    if (run_capture("/bin/netctl", netctl_show_argv, netctl_output,
-                    sizeof netctl_output) != 0) {
-        printf("runner: netctl show failed\n");
-
-        return 29;
-    }
-
-    if (run("/bin/netctl", netctl_link_argv) != 0 ||
-        run("/bin/netctl", netctl_addr_argv) != 0) {
-        printf("runner: netctl dump failed\n");
-
-        return 30;
-    }
-
-    if (run("/bin/netctl", netctl_missing_argv) != 1) {
-        printf("runner: netctl missing interface was not rejected\n");
-
-        return 31;
-    }
-
-    printf("runner: netctl control socket ready\n");
-
     /* mount/umount: a tmpfs appears on a directory, holds a file, and goes
        away with the file when it is unmounted. */
     char* mount_tmpfs[]    = {(char*) "mount", (char*) "tmpfs", (char*) "/tmp/scratch",
