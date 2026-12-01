@@ -1,8 +1,11 @@
 #include <astia/api/errno.h>
 #include <astia/api/syscalls.h>
 
+#include <sys/stat.h>
 #include <sys/wait.h>
 
+#include <errno.h>
+#include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -346,6 +349,74 @@ int main(void) {
     }
 
     printf("runner: netctl control socket ready\n");
+
+    /* mount/umount: a tmpfs appears on a directory, holds a file, and goes
+       away with the file when it is unmounted. */
+    char* mount_tmpfs[]    = {(char*) "mount", (char*) "tmpfs", (char*) "/tmp/scratch",
+                              NULL};
+    char* mount_unknown[]  = {(char*) "mount", (char*) "no-such-fs",
+                              (char*) "/tmp/scratch", NULL};
+    char* umount_scratch[] = {(char*) "umount", (char*) "/tmp/scratch", NULL};
+    char* umount_root[]    = {(char*) "umount", (char*) "/", NULL};
+
+    if (mkdir("/tmp/scratch", 0755) != 0 && errno != EEXIST) {
+        printf("runner: cannot create the mount point\n");
+
+        return 32;
+    }
+
+    if (run("/bin/mount", mount_tmpfs) != 0) {
+        printf("runner: mount tmpfs failed\n");
+
+        return 33;
+    }
+
+    const int probe = open("/tmp/scratch/probe", O_CREAT | O_WRONLY, 0644);
+
+    if (probe < 0 || write(probe, "x", 1) != 1) {
+        printf("runner: mounted tmpfs did not hold a file\n");
+
+        (void) run("/bin/umount", umount_scratch);
+
+        return 34;
+    }
+
+    close(probe);
+
+    if (run("/bin/umount", umount_scratch) != 0) {
+        printf("runner: umount tmpfs failed\n");
+
+        return 35;
+    }
+
+    if (open("/tmp/scratch/probe", O_RDONLY) >= 0) {
+        printf("runner: unmounted tmpfs still visible\n");
+
+        return 36;
+    }
+
+    if (run("/bin/mount", mount_unknown) == 0) {
+        printf("runner: unknown filesystem was accepted\n");
+
+        return 37;
+    }
+
+    if (run("/bin/umount", umount_scratch) == 0) {
+        printf("runner: umount of a non-mount point succeeded\n");
+
+        return 38;
+    }
+
+    if (run("/bin/umount", umount_root) == 0) {
+        printf("runner: umount of / succeeded\n");
+
+        return 39;
+    }
+
+    if (!expect_denied("/bin/mount", mount_tmpfs, "mount"))
+        return 40;
+
+    printf("runner: mount and umount ready\n");
 
     printf("SYSUTILS_OK\n");
 

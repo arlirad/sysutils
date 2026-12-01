@@ -11,6 +11,8 @@ command set.
 | `modopen` | `modopen` syscall | Load a kernel module image and print its token. |
 | `modclose` | `modclose` syscall | Quiesce and unload a module. |
 | `netctl` | `AF_NETLINK` | Show and configure network interfaces. |
+| `mount` | `mount` syscall | Mount a filesystem on a directory. |
+| `umount` | `umount` syscall | Unmount the filesystem on a directory. |
 
 `modstat` and `modclose` accept either a module name or the stable
 `slot:generation` token printed by `modls`/`modopen`. All module-management
@@ -25,6 +27,8 @@ Detailed command documentation:
 - [`modclose`](../../docs/1/modclose.md)
 - [`modstat`](../../docs/1/modstat.md)
 - [`netctl`](../../docs/1/netctl.md)
+- [`mount`](../../docs/1/mount.md)
+- [`umount`](../../docs/1/umount.md)
 
 Build and stage:
 
