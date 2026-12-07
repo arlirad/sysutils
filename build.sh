@@ -49,7 +49,7 @@ mv "$next_source_manifest" "$source_manifest"
 compile_flags() {
     "$clang" --target="$target" -ffreestanding -fno-builtin -fPIE \
         -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
-        -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/include" "$@"
+        -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" "$@"
 }
 
 toolchain_revision=$(
