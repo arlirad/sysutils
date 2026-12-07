@@ -37,7 +37,7 @@ ASTIA_SYSROOT="$sysroot" ASTIA_CRT0="$crt0" SYSUTILS_BUILD="$build/output" \
 common="--target=$target -ffreestanding -fno-builtin -fno-pic -fno-pie \
     -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone"
 # shellcheck disable=SC2086
-$clang $common -nostdinc -isystem "$resource/include" -isystem "$sysroot/include" \
+$clang $common -nostdinc -isystem "$resource/include" -isystem "$sysroot/lib/include" -isystem "$sysroot/include" \
     -c "$root/utils/sysutils/tests/runner.c" -o "$build/runner.o"
 # shellcheck disable=SC2086
 $clang $common -nostdlib -nostartfiles -nodefaultlibs -static -Wl,-no-pie \
