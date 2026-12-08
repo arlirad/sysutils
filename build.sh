@@ -9,10 +9,31 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 sysroot=${ASTIA_SYSROOT:-/tmp/astia-zsh-build/sysroot}
 crt0=${1:-${ASTIA_CRT0:-/tmp/astia-zsh-build/astia/image/crt0.o}}
 clang=${CLANG:-clang}
-target=x86_64-unknown-elf
+arch=${ASTIA_ARCH:-x86_64}
+case "$arch" in
+    x86_64)
+        target=${ASTIA_TARGET:-x86_64-unknown-elf}
+        arch_flags=-mno-red-zone
+        builtins_name=libclang_rt.builtins-x86_64.a
+        link_flags=
+        ;;
+    aarch64)
+        target=${ASTIA_TARGET:-aarch64-unknown-elf}
+        arch_flags="-mno-outline-atomics -mstrict-align"
+        builtins_name=libclang_rt.builtins-aarch64.a
+        link_flags=-fuse-ld=lld
+        ;;
+    *)
+        echo "sysutils: unknown ASTIA_ARCH '$arch'" >&2
+        exit 1
+        ;;
+esac
 clang_path=$(command -v "$clang")
 resource_dir=$($clang --target=$target -print-resource-dir)
-builtins=$resource_dir/lib/linux/libclang_rt.builtins-x86_64.a
+builtins=$(find "$resource_dir" -name "$builtins_name" -print -quit 2>/dev/null || true)
+if [ -z "$builtins" ] && [ "$arch" = aarch64 ]; then
+    builtins=$(aarch64-linux-gnu-gcc -print-libgcc-file-name)
+fi
 out=${SYSUTILS_BUILD:-$root/build}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
 
@@ -48,7 +69,7 @@ mv "$next_source_manifest" "$source_manifest"
 
 compile_flags() {
     "$clang" --target="$target" -ffreestanding -fno-builtin -fPIE \
-        -fno-stack-protector -fno-asynchronous-unwind-tables -mno-red-zone \
+        -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags \
         -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" -isystem "$sysroot/include" "$@"
 }
 
@@ -85,7 +106,7 @@ for source in "$root"/src/*.c; do
     if [ ! -f "$out/bin/$name" ] ||
         [ ! -f "$out/.keys/$name" ] ||
         [ "$(cat "$out/.keys/$name")" != "$link_key" ]; then
-        compile_flags -nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \
+        compile_flags $link_flags -nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \
             -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,"$sysroot/lib" \
             -o "$out/bin/$name" "$crt0" "$out/obj/$name.o" \
             "$sysroot/lib/libc.so" "$builtins"
