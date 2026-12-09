@@ -251,9 +251,11 @@ int main(void) {
 
     const astia_module_record* loaded = find_record(records, info.count, &opened);
 
+    // modopen starts the module: once its entrypoint completes it stays in the
+    // running state (idle), which is exactly what makes it unloadable again.
     if (loaded == NULL || strcmp(loaded->name, LIFECYCLE_MODULE_NAME) != 0 ||
         loaded->image_size == 0 || loaded->active_refs != 0 ||
-        loaded->state != ASTIA_MODULE_STATE_LOADED ||
+        loaded->state != ASTIA_MODULE_STATE_RUNNING ||
         (loaded->flags & ASTIA_MODULE_FLAG_UNLOADABLE) == 0) {
         printf("runner: lifecycle module snapshot invalid\n");
 
