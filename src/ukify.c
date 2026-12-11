@@ -1048,7 +1048,7 @@ int main(int argc, char** argv) {
 
     for (int index = 1; index < argc; ++index) {
         if (!strcmp(argv[index], "--help"))
-            return su_help(
+            return cu_help(
                 "ukify", "[-c CONFIG] [-o OUTPUT]",
                 "Build a Unified Kernel Image for Astia from the inputs in\n"
                 "CONFIG (default /etc/uki.yaml) and write it to OUTPUT.\n\n"
@@ -1059,11 +1059,11 @@ int main(int argc, char** argv) {
                 ".");
 
         if (!strcmp(argv[index], "--version"))
-            return su_version("ukify");
+            return cu_version("ukify", "Astia sysutils", "0.1");
 
         if (!strcmp(argv[index], "-c") || !strcmp(argv[index], "--config")) {
             if (++index == argc)
-                return su_usage("ukify", "[-c CONFIG] [-o OUTPUT]");
+                return cu_usage("ukify", "[-c CONFIG] [-o OUTPUT]");
 
             config_path = argv[index];
 
@@ -1072,14 +1072,14 @@ int main(int argc, char** argv) {
 
         if (!strcmp(argv[index], "-o") || !strcmp(argv[index], "--output")) {
             if (++index == argc)
-                return su_usage("ukify", "[-c CONFIG] [-o OUTPUT]");
+                return cu_usage("ukify", "[-c CONFIG] [-o OUTPUT]");
 
             output_path = argv[index];
 
             continue;
         }
 
-        return su_usage("ukify", "[-c CONFIG] [-o OUTPUT]");
+        return cu_usage("ukify", "[-c CONFIG] [-o OUTPUT]");
     }
 
     struct uki_config config;

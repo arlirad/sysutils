@@ -2,13 +2,13 @@
 
 int main(int argc, char** argv) {
     if (argc == 2 && strcmp(argv[1], "--help") == 0)
-        return su_help("modls", "", "List the published kernel modules.");
+        return cu_help("modls", "", "List the published kernel modules.");
 
     if (argc == 2 && strcmp(argv[1], "--version") == 0)
-        return su_version("modls");
+        return cu_version("modls", "Astia sysutils", "0.1");
 
     if (argc != 1)
-        return su_usage("modls", "");
+        return cu_usage("modls", "");
 
     astia_module_record    records[ASTIA_MODULE_LIST_MAX] = {0};
     astia_module_list_info info                           = {0};

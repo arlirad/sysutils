@@ -2,15 +2,15 @@
 
 int main(int argc, char** argv) {
     if (argc == 2 && strcmp(argv[1], "--help") == 0)
-        return su_help("modclose", "MODULE",
+        return cu_help("modclose", "MODULE",
                        "Quiesce and unload a kernel module. MODULE is a module name or\n"
                        "the slot:generation token printed by modls.");
 
     if (argc == 2 && strcmp(argv[1], "--version") == 0)
-        return su_version("modclose");
+        return cu_version("modclose", "Astia sysutils", "0.1");
 
     if (argc != 2)
-        return su_usage("modclose", "MODULE");
+        return cu_usage("modclose", "MODULE");
 
     astia_module_id resolved = {0};
 
