@@ -99,7 +99,8 @@ for source in "$root"/src/*.c; do
     link_key=$(
         {
             sha256sum "$out/obj/$name.o" "$crt0" \
-                "$sysroot/lib/libastia_libc.a" "$sysroot/lib/libc.so" "$builtins"
+                "$sysroot/lib/libastia_libc.a" "$sysroot/lib/libc.so" \
+                "$sysroot/lib/libastiautils.so" "$builtins"
             printf '%s\n' "$toolchain_revision"
         } | sha256sum | awk '{print $1}'
     )
@@ -107,9 +108,10 @@ for source in "$root"/src/*.c; do
         [ ! -f "$out/.keys/$name" ] ||
         [ "$(cat "$out/.keys/$name")" != "$link_key" ]; then
         compile_flags $link_flags -nostdlib -Wl,-Bdynamic -Wl,-pie -Wl,-e,_start \
+            -Wl,--allow-shlib-undefined \
             -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,"$sysroot/lib" \
             -o "$out/bin/$name" "$crt0" "$out/obj/$name.o" \
-            "$sysroot/lib/libc.so" "$builtins"
+            "$sysroot/lib/libastiautils.so" "$sysroot/lib/libc.so" "$builtins"
         printf '%s\n' "$link_key" >"$out/.keys/$name"
     fi
 done

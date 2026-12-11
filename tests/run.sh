@@ -51,6 +51,7 @@ $cxx -std=c++20 -c -ffreestanding -fno-pic -fno-pie -mcmodel=large \
     -o "$build/lifecycle.km" "$root/utils/sysutils/tests/lifecycle_module.cpp"
 
 (cd "$build/root" && "$cpio" -idmu --quiet --no-absolute-filenames) <"$base"
+cp "$sysroot/lib/libastiautils.so.1" "$build/root/lib/libastiautils.so.1"
 cp "$build/output/bin/"* "$build/root/bin/"
 cp "$build/lifecycle.km" "$build/root/lib/sysutils-lifecycle.km"
 cp "$build/runner" "$build/root/sbin/init"

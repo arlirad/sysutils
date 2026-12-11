@@ -20,26 +20,7 @@
 #define SU_EXIT_FAILURE 1
 #define SU_EXIT_USAGE 2
 
-static inline int su_usage(const char* tool, const char* synopsis) {
-    if (synopsis[0] != '\0')
-        fprintf(stderr, "usage: %s %s\n", tool, synopsis);
-    else
-        fprintf(stderr, "usage: %s\n", tool);
-
-    return SU_EXIT_USAGE;
-}
-
-static inline int su_help(const char* tool, const char* synopsis, const char* details) {
-    printf("Usage: %s %s\n\n%s\n", tool, synopsis, details);
-
-    return 0;
-}
-
-static inline int su_version(const char* tool) {
-    printf("%s (Astia sysutils) 0.1\n", tool);
-
-    return 0;
-}
+#include <astia/utils/help.h>
 
 #define SU_ERRNO_NAMES(X) \
     X(EPERM)              \
