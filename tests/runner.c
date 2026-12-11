@@ -495,6 +495,84 @@ static int ukify_ready(void) {
     return 1;
 }
 
+/* ------------------------------------------------------------------------ */
+/* mkfs_fat: format a file and check the FAT32 structures it wrote.          */
+/* ------------------------------------------------------------------------ */
+
+static int mkfs_ready(void) {
+    const char* path = "/tmp/mkfs.img";
+
+    const int fd = open(path, O_CREAT | O_TRUNC | O_RDWR, 0644);
+
+    if (fd < 0 || ftruncate(fd, 64u << 20) != 0) {
+        if (fd >= 0)
+            close(fd);
+
+        return 0;
+    }
+
+    close(fd);
+
+    char* format[] = {(char*) "mkfs_fat", (char*) "-n", (char*) "TEST", (char*) path,
+                      NULL};
+
+    if (run("/bin/mkfs_fat", format) != 0) {
+        printf("runner: mkfs_fat failed\n");
+
+        return 0;
+    }
+
+    const int     image       = open(path, O_RDONLY);
+    unsigned char boot[512]   = {0};
+    unsigned char fsinfo[512] = {0};
+
+    if (image < 0 || pread(image, boot, sizeof boot, 0) != (long) sizeof boot ||
+        pread(image, fsinfo, sizeof fsinfo, 512) != (long) sizeof fsinfo ||
+        boot[510] != 0x55 || boot[511] != 0xaa || memcmp(boot + 82, "FAT32   ", 8) != 0 ||
+        memcmp(boot + 71, "TEST       ", 11) != 0 || get16(boot + 11) != 512 ||
+        boot[13] == 0 || boot[16] != 2 || get16(boot + 14) == 0 ||
+        get32(boot + 44) != 2) {
+        printf("runner: mkfs_fat boot sector invalid\n");
+
+        if (image >= 0)
+            close(image);
+
+        return 0;
+    }
+
+    const unsigned long reserved    = get16(boot + 14);
+    const unsigned long fat_sectors = get32(boot + 36);
+
+    unsigned char fat[12]   = {0};
+    unsigned char label[32] = {0};
+
+    const int fat_ok =
+        pread(image, fat, sizeof fat, (long) (reserved * 512)) == (long) sizeof fat &&
+        get32(fat) == 0x0FFFFFF8 && get32(fat + 4) == 0x0FFFFFFF &&
+        get32(fat + 8) == 0x0FFFFFFF;
+
+    const int label_ok =
+        pread(image, label, sizeof label, (long) ((reserved + 2 * fat_sectors) * 512)) ==
+            (long) sizeof label &&
+        label[11] == 0x08 && memcmp(label, "TEST       ", 11) == 0;
+
+    const int fsinfo_ok = get32(fsinfo) == 0x41615252 &&
+                          get32(fsinfo + 484) == 0x61417272 &&
+                          get32(fsinfo + 508) == 0xAA550000;
+
+    close(image);
+
+    if (!fat_ok || !label_ok || !fsinfo_ok) {
+        printf("runner: mkfs_fat structures invalid\n");
+
+        return 0;
+    }
+
+    printf("runner: mkfs_fat formatted the image\n");
+
+    return 1;
+}
+
 int main(void) {
     astia_module_record    records[ASTIA_MODULE_LIST_MAX]  = {};
     astia_module_record    snapshot[ASTIA_MODULE_LIST_MAX] = {};
@@ -725,6 +803,9 @@ int main(void) {
         return 40;
 
     printf("runner: mount and umount ready\n");
+
+    if (!mkfs_ready())
+        return 43;
 
     if (!ukify_ready())
         return 41;

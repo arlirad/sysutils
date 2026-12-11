@@ -88,7 +88,8 @@ for pattern in "SYSUTILS_OK" "ID STATE FLAGS REFS DEPS SIZE NAME" "name: " \
     "runner: non-root modopen denied: error=EPERM" \
     "runner: non-root modclose denied: error=EPERM" \
     "runner: non-root module list unchanged" \
-    "runner: ukify assembled and rebuilt the UKI"; do
+    "runner: ukify assembled and rebuilt the UKI" \
+    "runner: mkfs_fat formatted the image"; do
     if ! grep -qF "$pattern" "$log"; then
         echo "sysutils smoke: missing output: $pattern" >&2
         exit 1
