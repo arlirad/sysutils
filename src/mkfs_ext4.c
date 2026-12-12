@@ -1,4 +1,5 @@
 #include "common.h"
+#include <sys/stat.h>
 
 #include <errno.h>
 #include <fcntl.h>
@@ -62,24 +63,35 @@ static void put32(uint8_t* bytes, uint32_t offset, uint32_t value) {
     bytes[offset + 3] = (uint8_t) ((value >> 24) & 0xff);
 }
 
+static _Alignas(4096) uint8_t bounce[4096];
+
 static int write_at(int fd, uint64_t offset, const void* data, size_t length) {
-    const char* cursor = data;
+    const uint8_t* cursor = data;
 
     while (length != 0) {
-        const long written = pwrite(fd, cursor, length, offset);
-        if (written <= 0)
+        const size_t chunk = length < sizeof bounce ? length : sizeof bounce;
+
+        memcpy(bounce, cursor, chunk);
+
+        if (pwrite(fd, bounce, chunk, offset) != (long) chunk)
             return -1;
 
-        cursor += written;
-        offset += (uint64_t) written;
-        length -= (size_t) written;
+        cursor += chunk;
+        offset += chunk;
+        length -= chunk;
     }
 
     return 0;
 }
 
 static int write_block(int fd, uint32_t block, const void* data) {
-    return write_at(fd, (uint64_t) block * block_bytes, data, block_bytes);
+    if (write_at(fd, (uint64_t) block * block_bytes, data, block_bytes) != 0) {
+        fprintf(stderr, "mkfs_ext4: write failed at block %u\n", block);
+
+        return -1;
+    }
+
+    return 0;
 }
 
 static uint32_t group_first(const struct geometry* geometry, uint32_t group) {
@@ -280,10 +292,18 @@ static int build(const char* device, const char* label, int fd, uint64_t bytes) 
         put16(descriptor, 0x10, group == 0 ? 2 : 0);
 
         if (write_at(fd, (uint64_t) group_block_bitmap(&geometry, group) * block_bytes,
-                     bitmap, block_bytes) != 0 ||
-            write_at(fd, (uint64_t) group_inode_bitmap(&geometry, group) * block_bytes,
-                     inode_bitmap, block_bytes) != 0)
+                     bitmap, block_bytes) != 0) {
+            fprintf(stderr, "mkfs_ext4: block bitmap write failed: group=%u errno=%d\n",
+                    group, errno);
             goto fail;
+        }
+
+        if (write_at(fd, (uint64_t) group_inode_bitmap(&geometry, group) * block_bytes,
+                     inode_bitmap, block_bytes) != 0) {
+            fprintf(stderr, "mkfs_ext4: inode bitmap write failed: group=%u errno=%d\n",
+                    group, errno);
+            goto fail;
+        }
 
         for (uint32_t index = 0; index < inode_table_blocks; ++index) {
             if (write_block(fd, group_inode_table(&geometry, group) + index, zero) != 0)
@@ -333,8 +353,11 @@ static int build(const char* device, const char* label, int fd, uint64_t bytes) 
         const uint64_t offset =
             (uint64_t) group_first(&geometry, group) * block_bytes + superblock_offset;
 
-        if (write_at(fd, offset, super, sizeof super) != 0)
+        if (write_at(fd, offset, super, sizeof super) != 0) {
+            fprintf(stderr, "mkfs_ext4: superblock write failed at %llu\n",
+                    (unsigned long long) offset);
             goto fail;
+        }
 
         if (write_at(fd, (uint64_t) (group_first(&geometry, group) + 1) * block_bytes,
                      group_descriptors,
@@ -342,24 +365,19 @@ static int build(const char* device, const char* label, int fd, uint64_t bytes) 
             goto fail;
     }
 
-    /* Inode 2 (root) and 11 (lost+found), both in group 0's table. */
-    uint8_t inode[inode_bytes];
+    /* Inode 2 (root) and 11 (lost+found) share group 0's first table block,
+     * written as one sector-aligned transfer. */
+    uint8_t inode_block[block_bytes];
     uint8_t directory[directory_block];
 
-    build_inode(inode, 0040755, 3, directory_block, root_block);
+    memset(inode_block, 0, sizeof inode_block);
 
-    if (write_at(fd,
-                 (uint64_t) group_inode_table(&geometry, 0) * block_bytes +
-                     (root_inode - 1) * inode_bytes,
-                 inode, sizeof inode) != 0)
-        goto fail;
+    build_inode(inode_block + (root_inode - 1) * inode_bytes, 0040755, 3, directory_block,
+                root_block);
+    build_inode(inode_block + (lost_found_inode - 1) * inode_bytes, 0040700, 2,
+                directory_block, lost_found_block);
 
-    build_inode(inode, 0040700, 2, directory_block, lost_found_block);
-
-    if (write_at(fd,
-                 (uint64_t) group_inode_table(&geometry, 0) * block_bytes +
-                     (lost_found_inode - 1) * inode_bytes,
-                 inode, sizeof inode) != 0)
+    if (write_block(fd, group_inode_table(&geometry, 0), inode_block) != 0)
         goto fail;
 
     memset(directory, 0, sizeof directory);
@@ -438,7 +456,10 @@ int main(int argc, char** argv) {
     if (fd < 0)
         return su_fail("mkfs_ext4", device, -errno);
 
-    const off_t length = lseek(fd, 0, SEEK_END);
+    struct stat info;
+    const off_t length = fstat(fd, &info) == 0 && info.st_size > 0
+                             ? (off_t) info.st_size
+                             : lseek(fd, 0, SEEK_END);
     if (length <= 0) {
         fprintf(stderr, "mkfs_ext4: cannot determine the size of %s\n", device);
         close(fd);
@@ -448,7 +469,7 @@ int main(int argc, char** argv) {
 
     const int result = build(device, label, fd, (uint64_t) length);
 
-    if (result == 0 && fsync(fd) != 0) {
+    if (result == 0 && fsync(fd) != 0 && errno != EINVAL && errno != ENOTSUP) {
         fprintf(stderr, "mkfs_ext4: %s: sync failed\n", device);
         close(fd);
 
