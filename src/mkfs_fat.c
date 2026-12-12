@@ -1,4 +1,5 @@
 #include "common.h"
+#include <sys/stat.h>
 
 #include <errno.h>
 #include <fcntl.h>
@@ -45,17 +46,22 @@ static void put32(uint8_t* bytes, uint32_t value) {
     bytes[3] = (uint8_t) ((value >> 24) & 0xff);
 }
 
+static _Alignas(4096) uint8_t bounce[4096];
+
 static int write_at(int fd, uint64_t offset, const void* data, size_t length) {
-    const char* cursor = data;
+    const uint8_t* cursor = data;
 
     while (length != 0) {
-        const long written = pwrite(fd, cursor, length, offset);
-        if (written <= 0)
+        const size_t chunk = length < sizeof bounce ? length : sizeof bounce;
+
+        memcpy(bounce, cursor, chunk);
+
+        if (pwrite(fd, bounce, chunk, offset) != (long) chunk)
             return -1;
 
-        cursor += written;
-        offset += (uint64_t) written;
-        length -= (size_t) written;
+        cursor += chunk;
+        offset += chunk;
+        length -= chunk;
     }
 
     return 0;
@@ -232,13 +238,13 @@ static int write_root(int fd, const struct geometry* geometry,
     if (zero_at(fd, data_start, cluster_bytes) != 0)
         return -1;
 
-    uint8_t entry[32] = {0};
+    uint8_t sector[sector_bytes] = {0};
 
-    memcpy(entry, label, label_bytes);
+    memcpy(sector, label, label_bytes);
 
-    entry[11] = 0x08;
+    sector[11] = 0x08;
 
-    return write_at(fd, data_start, entry, sizeof entry);
+    return write_at(fd, data_start, sector, sizeof sector);
 }
 
 int main(int argc, char** argv) {
@@ -302,7 +308,10 @@ int main(int argc, char** argv) {
     if (fd < 0)
         return su_fail("mkfs_fat", device, -errno);
 
-    const off_t length = lseek(fd, 0, SEEK_END);
+    struct stat info;
+    const off_t length = fstat(fd, &info) == 0 && info.st_size > 0
+                             ? (off_t) info.st_size
+                             : lseek(fd, 0, SEEK_END);
     if (length <= 0) {
         fprintf(stderr, "mkfs_fat: cannot determine the size of %s\n", device);
         close(fd);
@@ -327,19 +336,35 @@ int main(int argc, char** argv) {
 
     int result = 0;
 
-    if (write_at(fd, (uint64_t) boot_sector_index * sector_bytes, boot, sizeof boot) !=
-            0 ||
-        write_at(fd, (uint64_t) fsinfo_index * sector_bytes, fsinfo, sizeof fsinfo) !=
-            0 ||
-        write_at(fd, (uint64_t) backup_boot_index * sector_bytes, boot, sizeof boot) !=
-            0 ||
-        write_at(fd, (uint64_t) backup_info_index * sector_bytes, fsinfo,
-                 sizeof fsinfo) != 0 ||
-        write_fat(fd, &geometry) != 0 || write_root(fd, &geometry, label_storage) != 0)
-        result = -1;
+    const char* failed = NULL;
 
-    if (result == 0 && fsync(fd) != 0)
+    if (write_at(fd, (uint64_t) boot_sector_index * sector_bytes, boot, sizeof boot) != 0)
+        failed = "boot sector";
+    else if (write_at(fd, (uint64_t) fsinfo_index * sector_bytes, fsinfo,
+                      sizeof fsinfo) != 0)
+        failed = "fsinfo";
+    else if (write_at(fd, (uint64_t) backup_boot_index * sector_bytes, boot,
+                      sizeof boot) != 0)
+        failed = "backup boot";
+    else if (write_at(fd, (uint64_t) backup_info_index * sector_bytes, fsinfo,
+                      sizeof fsinfo) != 0)
+        failed = "backup fsinfo";
+    else if (write_fat(fd, &geometry) != 0)
+        failed = "FAT";
+    else if (write_root(fd, &geometry, label_storage) != 0)
+        failed = "root";
+
+    if (failed != NULL) {
+        fprintf(stderr, "mkfs_fat: %s write failed: errno=%d\n", failed, errno);
+
         result = -1;
+    }
+
+    if (result == 0 && fsync(fd) != 0 && errno != EINVAL && errno != ENOTSUP) {
+        fprintf(stderr, "mkfs_fat: sync failed: errno=%d\n", errno);
+
+        result = -1;
+    }
 
     if (close(fd) != 0)
         result = -1;
