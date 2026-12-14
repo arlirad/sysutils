@@ -4,6 +4,7 @@
 
 #include <dirent.h>
 #include <fcntl.h>
+#include <glob.h>
 #include <spawn.h>
 
 /*
@@ -284,6 +285,38 @@ static int entry_add_with_parents(const char* source, const char* name) {
     return entry_add(source, name);
 }
 
+static int add_path(const char* source);
+
+/* A files entry may be a glob; every match is packed like a literal path. */
+static int add_pattern(const char* pattern) {
+    glob_t matches;
+
+    memset(&matches, 0, sizeof matches);
+
+    const int status = glob(pattern, 0, NULL, &matches);
+
+    if (status != 0 || matches.gl_pathc == 0) {
+        fprintf(stderr, "mkinitrd: no match for %s\n", pattern);
+        globfree(&matches);
+
+        return -1;
+    }
+
+    int result = 0;
+
+    for (size_t index = 0; result == 0 && index < matches.gl_pathc; ++index) {
+        result = add_path(matches.gl_pathv[index]);
+    }
+
+    globfree(&matches);
+
+    return result;
+}
+
+static int add_entry_source(const char* source) {
+    return strpbrk(source, "*?[") != NULL ? add_pattern(source) : add_path(source);
+}
+
 static int add_path(const char* source) {
     struct stat info;
 
@@ -376,7 +409,7 @@ static int write_header(FILE* file, const char* name, const struct stat* info,
     if (fwrite(name, 1, name_size, file) != name_size)
         return -1;
 
-    return write_padding(file, name_size);
+    return write_padding(file, 110u + name_size);
 }
 
 static int write_file_data(FILE* file, const char* source, unsigned size) {
@@ -455,6 +488,15 @@ static int write_entry(FILE* file, const struct initrd_entry* entry) {
     return write_padding(file, size);
 }
 
+/* cpio archives are written in 512-byte blocks; the kernel stops at the
+ * trailer, but padding keeps the archive readable by standard tools. */
+static int write_block_padding(FILE* file, unsigned length) {
+    static const char zeros[512] = {0};
+    const unsigned    padding    = (512u - (length % 512u)) % 512u;
+
+    return fwrite(zeros, 1, padding, file) == padding ? 0 : -1;
+}
+
 static int write_trailer(FILE* file) {
     static const char name[]    = "TRAILER!!!";
     const unsigned    name_size = (unsigned) (sizeof name);
@@ -466,7 +508,7 @@ static int write_trailer(FILE* file) {
     if (fwrite(name, 1, name_size, file) != name_size)
         return -1;
 
-    return write_padding(file, name_size);
+    return write_padding(file, 110u + name_size);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -629,7 +671,7 @@ int main(int argc, char** argv) {
     const char* output = output_path != NULL ? output_path : config.output;
 
     for (int index = 0; index < config.file_count; ++index) {
-        if (add_path(config.files[index]) != 0)
+        if (add_entry_source(config.files[index]) != 0)
             return SU_EXIT_FAILURE;
     }
 
@@ -657,6 +699,13 @@ int main(int argc, char** argv) {
 
     if (status == 0)
         status = write_trailer(archive);
+
+    if (status == 0) {
+        const long position = ftell(archive);
+
+        if (position < 0 || write_block_padding(archive, (unsigned) position) != 0)
+            status = -1;
+    }
 
     if (fclose(archive) != 0) {
         fprintf(stderr, "mkinitrd: cannot write %s: %s\n", temporary, strerror(errno));
