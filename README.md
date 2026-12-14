@@ -13,6 +13,7 @@ command set.
 | `netctl` | `AF_NETLINK` | Show and configure network interfaces. |
 | `mount` | `mount` syscall | Mount a filesystem on a directory. |
 | `umount` | `umount` syscall | Unmount the filesystem on a directory. |
+| `mkinitrd` | `/etc/mkinitrd.yaml` | Assemble an initial ramdisk from the files in the configuration. |
 | `ukify` | `/etc/uki.yaml` | Assemble a UEFI kernel image from the kernel, initrd and command line. |
 
 `modstat` and `modclose` accept either a module name or the stable
@@ -36,6 +37,11 @@ Build and stage:
 ```sh
 ASTIA_SYSROOT=<sysroot> ASTIA_CRT0=<crt0.o> utils/sysutils/build.sh
 ```
+
+`mkinitrd` reads `/etc/mkinitrd.yaml`: `output` (the archive to write) and
+`files` (a block list).  It writes the newc cpio format the kernel expects,
+adds parent directories, walks directory entries recursively, and runs
+`zstd`, `gzip` or `xz` for the matching output suffix.
 
 `ukify` reads `/etc/uki.yaml`: `kernel` (required), `initrd`, `args` (a
 block list of kernel arguments) and `output`.  It appends `.astia`,

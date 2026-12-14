@@ -132,7 +132,9 @@ if [ -n "${ASTIA_UKI_STUB:-}" ]; then
     cp "$ASTIA_UKI_STUB" "$out/lib/astia/uki-stub.efi"
 fi
 
-# The default ukify configuration is data too; packaging installs it under
-# /etc so the tool has inputs on an installed system.
+# The default tool configurations are data too; packaging installs them
+# under /etc so the tools have inputs on an installed system.
 mkdir -p "$out/etc"
-cp "$root/etc/uki.yaml" "$out/etc/uki.yaml"
+for config in "$root"/etc/*.yaml; do
+    cp "$config" "$out/etc/$(basename "$config")"
+done
