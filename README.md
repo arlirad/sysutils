@@ -43,7 +43,8 @@ block list of kernel arguments) and `output`.  It appends `.astia`,
 `/usr/lib/astia/uki-stub.efi` (`UKIFY_STUB` overrides the stub path for tests
 and packaging).  A packaging build that provides a stub can
 pass `ASTIA_UKI_STUB=<stub.efi>` to `build.sh`; it is staged under
-`lib/astia/uki-stub.efi` in the build output.
+`lib/astia/uki-stub.efi` in the build output.  The default configuration is
+staged under `etc/uki.yaml` and installed at `/etc/uki.yaml`.
 
 The developer initrd build (`toolchain/run-zsh-qemu.sh`) runs this script and
 installs the binaries in `/bin`, next to the coreutils and zsh.

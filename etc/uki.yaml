@@ -1,0 +1,7 @@
+# Inputs for ukify(1): assemble the Astia unified kernel image.
+#
+# kernel is required; initrd, args (a block list) and output are optional.
+# The EFI stub is /usr/lib/astia/uki-stub.efi.
+kernel: /boot/astiakrn
+initrd: /boot/initrd.cpio.zst
+output: /boot/efi/EFI/astia/astia.efi
