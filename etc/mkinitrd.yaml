@@ -1,0 +1,8 @@
+# Inputs for mkinitrd(1): assemble an Astia initial ramdisk.
+#
+# files are packed in order; parent directories are added automatically, a
+# directory is walked recursively and an entry may be a glob pattern.  The output suffix picks the compressor
+# (.zst, .gz or .xz); anything else is written as plain cpio.
+output: /boot/initrd.cpio.zst
+files:
+  # - /sbin/init
