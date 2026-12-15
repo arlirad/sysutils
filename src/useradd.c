@@ -1,49 +1,48 @@
 #include "accounts.h"
-#include <sys/stat.h>
 
 #include <grp.h>
-#include <pwd.h>
-
-static const char passwd_path[] = "/etc/passwd";
-static const char group_path[]  = "/etc/group";
+#include <sys/stat.h>
 
 static int usage(void) {
-    fprintf(stderr, "usage: useradd [-u UID] [-g GROUP] [-d HOME] [-s SHELL] "
-                    "[-G GROUPS] [-c COMMENT] [-m] NAME\n");
+    fprintf(stderr,
+            "usage: useradd [-u UID] [-g GROUP] [-d HOME] [-s SHELL] "
+            "[-G GROUPS] [-c COMMENT] [-m] NAME\n");
 
     return SU_EXIT_USAGE;
 }
 
-static int group_id(const char* group, unsigned* gid, int* exists) {
-    char* text = NULL;
+static int make_directories(const char* path) {
+    char buffer[256];
 
-    *exists = 0;
-
-    if (su_account_read(group_path, &text) != 0)
+    if (snprintf(buffer, sizeof buffer, "%s", path) >= (int) sizeof buffer)
         return -1;
 
-    char* line = su_account_find(text, group);
-    if (line != NULL) {
-        *gid    = su_account_number(line, 2);
-        *exists = 1;
+    for (char* cursor = buffer + 1; *cursor != '\0'; ++cursor) {
+        if (*cursor != '/')
+            continue;
+
+        *cursor = '\0';
+
+        if (mkdir(buffer, 0755) != 0 && errno != EEXIST)
+            return -1;
+
+        *cursor = '/';
     }
 
-    free(text);
-
-    return 0;
+    return mkdir(buffer, 0755) == 0 || errno == EEXIST ? 0 : -1;
 }
 
 int main(int argc, char** argv) {
-    const char* name    = NULL;
-    const char* group   = NULL;
-    const char* home    = NULL;
-    const char* shell   = "/bin/zsh";
-    const char* comment = "";
-    const char* extra   = NULL;
-
-    unsigned uid       = 0;
-    int      have_uid  = 0;
-    int      make_home = 0;
+    const char* name      = NULL;
+    const char* group     = NULL;
+    const char* home      = NULL;
+    const char* shell     = NULL;
+    const char* comment   = NULL;
+    const char* extra     = NULL;
+    unsigned    uid       = 0;
+    unsigned    gid       = 0;
+    int         have_uid  = 0;
+    int         make_home = 0;
 
     for (int index = 1; index < argc; ++index) {
         const char* argument = argv[index];
@@ -61,27 +60,21 @@ int main(int argc, char** argv) {
             case 'u':
                 uid      = (unsigned) strtoul(value, NULL, 10);
                 have_uid = 1;
-
                 break;
             case 'g':
                 group = value;
-
                 break;
             case 'd':
                 home = value;
-
                 break;
             case 's':
                 shell = value;
-
                 break;
             case 'G':
                 extra = value;
-
                 break;
             case 'c':
                 comment = value;
-
                 break;
             }
         }
@@ -99,30 +92,6 @@ int main(int argc, char** argv) {
     if (!su_account_name_ok(name))
         return usage();
 
-    char* passwd = NULL;
-    char* groups = NULL;
-
-    if (su_account_read(passwd_path, &passwd) != 0 ||
-        su_account_read(group_path, &groups) != 0) {
-        free(passwd);
-
-        return su_fail("useradd", "cannot read the account files", ENOENT);
-    }
-
-    if (su_account_find(passwd, name) != NULL) {
-        free(passwd);
-        free(groups);
-
-        fprintf(stderr, "useradd: %s: the account exists\n", name);
-
-        return SU_EXIT_FAILURE;
-    }
-
-    if (!have_uid)
-        uid = su_account_next_id(passwd, 2, 1000);
-
-    unsigned gid = 0;
-
     if (group != NULL) {
         char* end = NULL;
 
@@ -132,89 +101,85 @@ int main(int argc, char** argv) {
             gid = (unsigned) value;
         }
         else {
-            int exists = 0;
+            const struct group* entry = getgrnam(group);
 
-            if (group_id(group, &gid, &exists) != 0 || !exists) {
-                free(passwd);
-                free(groups);
-
+            if (entry == NULL) {
                 fprintf(stderr, "useradd: %s: no such group\n", group);
 
                 return SU_EXIT_FAILURE;
             }
-        }
-    }
-    else {
-        gid = su_account_next_id(groups, 2, 1000);
 
-        char entry[su_account_line_max];
-
-        snprintf(entry, sizeof entry, "%s:x:%u:", name, gid);
-
-        if (su_account_put(group_path, name, entry) != 0) {
-            free(passwd);
-            free(groups);
-
-            return su_fail("useradd", "cannot create the primary group", EIO);
+            gid = (unsigned) entry->gr_gid;
         }
     }
 
-    char home_default[su_account_path_max];
-
-    if (home == NULL) {
-        snprintf(home_default, sizeof home_default, "/home/%s", name);
-
-        home = home_default;
-    }
-
-    char entry[su_account_line_max];
-
-    snprintf(entry, sizeof entry, "%s:x:%u:%u:%s:%s:%s", name, uid, gid, comment, home,
-             shell);
-
-    const int status = su_account_put(passwd_path, name, entry);
-
-    free(passwd);
-    free(groups);
-
-    if (status != 0)
-        return su_fail("useradd", "cannot write the account", EIO);
+    char group_storage[256] = {0};
+    const char* groups[su_account_groups_max] = {0};
+    int         group_count = 0;
 
     if (extra != NULL) {
-        char list[256];
+        snprintf(group_storage, sizeof group_storage, "%s", extra);
 
-        if (snprintf(list, sizeof list, "%s", extra) >= (int) sizeof list)
-            return su_fail("useradd", "group list is too long", EINVAL);
+        group_count = su_account_split_groups(group_storage, groups, su_account_groups_max);
 
-        char* start = list;
+        if (group_count < 0) {
+            fprintf(stderr, "useradd: too many groups\n");
 
-        while (*start != '\0') {
-            char* comma = strchr(start, ',');
-            if (comma != NULL)
-                *comma = '\0';
-
-            if (*start != '\0' && su_account_join_group(group_path, start, name) != 0) {
-                fprintf(stderr, "useradd: %s: cannot add %s to the group\n", start, name);
-
-                return SU_EXIT_FAILURE;
-            }
-
-            start += strlen(start);
-
-            if (*start == ',')
-                ++start;
+            return SU_EXIT_FAILURE;
         }
     }
 
+    DBusConnection* connection = su_account_connect("useradd");
+    if (connection == NULL)
+        return SU_EXIT_FAILURE;
+
+    DBusMessage* request = su_account_request("CreateUser");
+    if (request == NULL)
+        return SU_EXIT_FAILURE;
+
+    DBusMessageIter iter;
+
+    dbus_message_iter_init_append(request, &iter);
+    su_account_append_string(&iter, name);
+    su_account_append_uint32(&iter, have_uid ? uid : 0);
+    su_account_append_uint32(&iter, gid);
+    su_account_append_string(&iter, home != NULL ? home : "");
+    su_account_append_string(&iter, shell != NULL ? shell : "");
+    su_account_append_string(&iter, comment != NULL ? comment : "");
+    su_account_append_groups(&iter, groups, (unsigned) group_count);
+
+    DBusMessage* reply = su_account_reply("useradd", connection, request);
+    if (reply == NULL)
+        return SU_EXIT_FAILURE;
+
+    dbus_uint32_t assigned_uid = 0;
+    dbus_uint32_t assigned_gid = 0;
+
+    if (!dbus_message_get_args(reply, NULL, DBUS_TYPE_UINT32, &assigned_uid,
+                              DBUS_TYPE_UINT32, &assigned_gid, DBUS_TYPE_INVALID)) {
+        dbus_message_unref(reply);
+
+        return SU_EXIT_FAILURE;
+    }
+
+    dbus_message_unref(reply);
+
+    char home_path[256];
+
+    if (home != NULL && home[0] != '\0')
+        snprintf(home_path, sizeof home_path, "%s", home);
+    else
+        snprintf(home_path, sizeof home_path, "/home/%s", name);
+
     if (make_home) {
-        if (su_account_mkdirs(home, 0755) != 0)
+        if (make_directories(home_path) != 0)
             return su_fail("useradd", "cannot create the home directory", errno);
 
-        if (chown(home, uid, gid) != 0)
+        if (chown(home_path, assigned_uid, assigned_gid) != 0)
             return su_fail("useradd", "cannot own the home directory", errno);
     }
 
-    printf("useradd: added %s (%u:%u)\n", name, uid, gid);
+    printf("useradd: added %s (%u:%u)\n", name, assigned_uid, assigned_gid);
 
     return 0;
 }

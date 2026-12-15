@@ -70,7 +70,8 @@ mv "$next_source_manifest" "$source_manifest"
 compile_flags() {
     "$clang" --target="$target" -ffreestanding -fno-builtin -fPIE \
         -fno-stack-protector -fno-asynchronous-unwind-tables $arch_flags \
-        -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" -isystem "$sysroot/include" "$@"
+        -nostdinc -isystem "$resource_dir/include" -isystem "$sysroot/lib/include" -isystem "$sysroot/include" \
+        -I"$sysroot/lib/include/dbus-1.0" "$@"
 }
 
 toolchain_revision=$(
@@ -100,7 +101,8 @@ for source in "$root"/src/*.c; do
         {
             sha256sum "$out/obj/$name.o" "$crt0" \
                 "$sysroot/lib/libastia_libc.a" "$sysroot/lib/libc.so" \
-                "$sysroot/lib/libastiautils.so" "$builtins"
+                "$sysroot/lib/libastiautils.so" "$sysroot/lib/libdbus-1.so.3" \
+                "$builtins"
             printf '%s\n' "$toolchain_revision"
         } | sha256sum | awk '{print $1}'
     )
@@ -111,6 +113,7 @@ for source in "$root"/src/*.c; do
             -Wl,--allow-shlib-undefined \
             -Wl,--dynamic-linker=/lib/ld.astia.so -Wl,-rpath-link,"$sysroot/lib" \
             -o "$out/bin/$name" "$crt0" "$out/obj/$name.o" \
+            "$sysroot/lib/libdbus-1.so.3" \
             "$sysroot/lib/libastiautils.so" "$sysroot/lib/libc.so" "$builtins"
         printf '%s\n' "$link_key" >"$out/.keys/$name"
     fi
