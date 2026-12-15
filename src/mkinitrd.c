@@ -358,9 +358,9 @@ static int add_path(const char* source) {
         return -1;
     }
 
-    int            status = 0;
+    int status = 0;
 
-    struct dirent* entry  = NULL;
+    struct dirent* entry = NULL;
 
     while (status == 0 && (entry = readdir(directory)) != NULL) {
         if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
