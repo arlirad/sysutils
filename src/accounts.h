@@ -135,7 +135,6 @@ static inline int su_account_field(const char* line, int index, char* out,
 
     for (int field = 0; field < index; ++field) {
         cursor = strchr(cursor, ':');
-
         if (cursor == NULL)
             return -1;
 
@@ -143,7 +142,6 @@ static inline int su_account_field(const char* line, int index, char* out,
     }
 
     const char* end = strchr(cursor, ':');
-
     if (end == NULL)
         end = cursor + strlen(cursor);
 
@@ -153,6 +151,7 @@ static inline int su_account_field(const char* line, int index, char* out,
         return -1;
 
     memcpy(out, cursor, length);
+
     out[length] = '\0';
 
     return 0;
@@ -176,7 +175,6 @@ static inline unsigned su_account_next_id(const char* text, int field,
 
     for (const char* line = text; line != NULL && *line != '\0';) {
         const unsigned value = su_account_number(line, field);
-
         if (value > highest)
             highest = value;
 
@@ -222,6 +220,7 @@ static inline int su_account_put(const char* path, const char* name,
     }
 
     char*  output = (char*) malloc(su_account_text_max + su_account_line_max);
+
     size_t used   = 0;
     int    done   = 0;
 
@@ -233,6 +232,7 @@ static inline int su_account_put(const char* path, const char* name,
 
     for (char* cursor = text; *cursor != '\0';) {
         char*        newline = strchr(cursor, '\n');
+
         const size_t length  = newline != NULL ? (size_t) (newline - cursor)
                                                : strlen(cursor);
 
@@ -242,12 +242,14 @@ static inline int su_account_put(const char* path, const char* name,
             const size_t replacement = strlen(line);
 
             memcpy(output + used, line, replacement);
+
             used += replacement;
             output[used++] = '\n';
             done           = 1;
         }
         else {
             memcpy(output + used, cursor, length);
+
             used += length;
             output[used++] = '\n';
         }
@@ -262,6 +264,7 @@ static inline int su_account_put(const char* path, const char* name,
         const size_t length = strlen(line);
 
         memcpy(output + used, line, length);
+
         used += length;
         output[used++] = '\n';
     }
@@ -285,6 +288,7 @@ static inline int su_account_remove(const char* path, const char* name) {
         return -1;
 
     char*  output = (char*) malloc(strlen(text) + 1);
+
     size_t used   = 0;
     int    removed = 0;
 
@@ -298,6 +302,7 @@ static inline int su_account_remove(const char* path, const char* name) {
 
     for (char* cursor = text; *cursor != '\0';) {
         char*        newline = strchr(cursor, '\n');
+
         const size_t length  = newline != NULL ? (size_t) (newline - cursor)
                                                : strlen(cursor);
 
@@ -306,6 +311,7 @@ static inline int su_account_remove(const char* path, const char* name) {
         }
         else {
             memcpy(output + used, cursor, length);
+
             used += length;
             output[used++] = '\n';
         }
@@ -335,6 +341,7 @@ static inline int su_account_leave_groups(const char* path, const char* member) 
         return -1;
 
     char*  output = (char*) malloc(strlen(text) + 1);
+
     size_t used   = 0;
 
     if (output == NULL) {
@@ -345,6 +352,7 @@ static inline int su_account_leave_groups(const char* path, const char* member) 
 
     for (char* cursor = text; *cursor != '\0';) {
         char*        newline = strchr(cursor, '\n');
+
         const size_t length  = newline != NULL ? (size_t) (newline - cursor)
                                                : strlen(cursor);
 
@@ -358,12 +366,14 @@ static inline int su_account_leave_groups(const char* path, const char* member) 
         }
 
         memcpy(line, cursor, length);
+
         line[length] = '\0';
 
         char members[su_account_line_max];
 
         if (su_account_field(line, 3, members, sizeof members) != 0 || members[0] == '\0') {
             memcpy(output + used, line, length);
+
             used += length;
             output[used++] = '\n';
         }
@@ -393,6 +403,7 @@ static inline int su_account_leave_groups(const char* path, const char* member) 
 
             while (*start != '\0') {
                 char* comma = strchr(start, ',');
+
                 size_t part = comma != NULL ? (size_t) (comma - start) : strlen(start);
 
                 if (part != strlen(member) || strncmp(start, member, part) != 0) {
@@ -410,6 +421,7 @@ static inline int su_account_leave_groups(const char* path, const char* member) 
             }
 
             memcpy(output + used, rebuilt, rebuilt_used);
+
             used += rebuilt_used;
             output[used++] = '\n';
         }
@@ -439,7 +451,6 @@ static inline int su_account_join_group(const char* path, const char* group,
         return -1;
 
     char* line = su_account_find(text, group);
-
     if (line == NULL) {
         free(text);
 
@@ -456,6 +467,7 @@ static inline int su_account_join_group(const char* path, const char* group,
     }
 
     memcpy(entry, line, length);
+
     entry[length] = '\0';
 
     char members[su_account_line_max];
@@ -470,6 +482,7 @@ static inline int su_account_join_group(const char* path, const char* group,
 
     for (char* cursor = members; *cursor != '\0';) {
         char*        comma = strchr(cursor, ',');
+
         const size_t part  = comma != NULL ? (size_t) (comma - cursor) : strlen(cursor);
 
         if (part == member_length && strncmp(cursor, member, part) == 0) {

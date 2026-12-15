@@ -11,6 +11,7 @@ static int usage(void) {
     fprintf(stderr,
             "usage: useradd [-u UID] [-g GROUP] [-d HOME] [-s SHELL] "
             "[-G GROUPS] [-c COMMENT] [-m] NAME\n");
+
     return SU_EXIT_USAGE;
 }
 
@@ -23,7 +24,6 @@ static int group_id(const char* group, unsigned* gid, int* exists) {
         return -1;
 
     char* line = su_account_find(text, group);
-
     if (line != NULL) {
         *gid    = su_account_number(line, 2);
         *exists = 1;
@@ -41,6 +41,7 @@ int main(int argc, char** argv) {
     const char* shell   = "/bin/zsh";
     const char* comment = "";
     const char* extra   = NULL;
+
     unsigned    uid     = 0;
     int         have_uid = 0;
     int         make_home = 0;
@@ -61,21 +62,27 @@ int main(int argc, char** argv) {
             case 'u':
                 uid      = (unsigned) strtoul(value, NULL, 10);
                 have_uid = 1;
+
                 break;
             case 'g':
                 group = value;
+
                 break;
             case 'd':
                 home = value;
+
                 break;
             case 's':
                 shell = value;
+
                 break;
             case 'G':
                 extra = value;
+
                 break;
             case 'c':
                 comment = value;
+
                 break;
             }
         }
@@ -119,6 +126,7 @@ int main(int argc, char** argv) {
 
     if (group != NULL) {
         char* end   = NULL;
+
         const unsigned long value = strtoul(group, &end, 10);
 
         if (end != group && *end == '\0') {
@@ -156,6 +164,7 @@ int main(int argc, char** argv) {
 
     if (home == NULL) {
         snprintf(home_default, sizeof home_default, "/home/%s", name);
+
         home = home_default;
     }
 

@@ -21,6 +21,7 @@ static int resolve_group(const char* group, unsigned* gid) {
         return -1;
 
     char* line = su_account_find(text, group);
+
     int   found = 0;
 
     if (line != NULL) {
@@ -75,6 +76,7 @@ int main(int argc, char** argv) {
     const char* shell    = NULL;
     const char* extra    = NULL;
     const char* comment  = NULL;
+
     unsigned    uid      = 0;
     int         have_uid = 0;
 
@@ -92,24 +94,31 @@ int main(int argc, char** argv) {
             case 'u':
                 uid      = (unsigned) strtoul(value, NULL, 10);
                 have_uid = 1;
+
                 break;
             case 'g':
                 group = value;
+
                 break;
             case 'd':
                 home = value;
+
                 break;
             case 's':
                 shell = value;
+
                 break;
             case 'G':
                 extra = value;
+
                 break;
             case 'c':
                 comment = value;
+
                 break;
             case 'l':
                 new_name = value;
+
                 break;
             }
         }
@@ -133,7 +142,6 @@ int main(int argc, char** argv) {
         return su_fail("usermod", "cannot read the account file", errno);
 
     char* line = su_account_find(passwd, name);
-
     if (line == NULL) {
         free(passwd);
 

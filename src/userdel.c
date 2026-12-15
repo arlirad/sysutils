@@ -26,6 +26,7 @@ static int remove_tree(const char* path) {
         return -1;
 
     int            status = 0;
+
     struct dirent* entry  = NULL;
 
     while (status == 0 && (entry = readdir(directory)) != NULL) {
@@ -51,6 +52,7 @@ static int remove_tree(const char* path) {
 
 int main(int argc, char** argv) {
     const char* name = NULL;
+
     int         drop_home = 0;
 
     for (int index = 1; index < argc; ++index) {
@@ -73,7 +75,6 @@ int main(int argc, char** argv) {
         return su_fail("userdel", "cannot read the account file", errno);
 
     char* line = su_account_find(passwd, name);
-
     if (line == NULL) {
         free(passwd);
 
