@@ -95,7 +95,6 @@ static void strip_comment(char* line) {
  * is returned untouched. */
 static char* unquote(char* text) {
     const size_t length = strlen(text);
-
     if (length < 2)
         return text;
 
@@ -143,6 +142,7 @@ static int read_config(const char* path, struct initrd_config* config) {
         strip_comment(line);
 
         char* text = trim(line);
+
         if (*text == '\0')
             continue;
 
@@ -150,6 +150,7 @@ static int read_config(const char* path, struct initrd_config* config) {
             if (!in_files) {
                 fprintf(stderr, "mkinitrd: %s:%d: list item outside files\n", path,
                         line_number);
+
                 status = -1;
 
                 break;
@@ -161,6 +162,7 @@ static int read_config(const char* path, struct initrd_config* config) {
                 copy_text(config->files[config->file_count], initrd_path_max, value) !=
                     0) {
                 fprintf(stderr, "mkinitrd: %s:%d: bad file entry\n", path, line_number);
+
                 status = -1;
 
                 break;
@@ -174,6 +176,7 @@ static int read_config(const char* path, struct initrd_config* config) {
         char* colon = strchr(text, ':');
         if (colon == NULL) {
             fprintf(stderr, "mkinitrd: %s:%d: expected key: value\n", path, line_number);
+
             status = -1;
 
             break;
@@ -190,6 +193,7 @@ static int read_config(const char* path, struct initrd_config* config) {
             if (*value == '\0' ||
                 copy_text(config->output, initrd_path_max, value) != 0) {
                 fprintf(stderr, "mkinitrd: %s:%d: bad output\n", path, line_number);
+
                 status = -1;
 
                 break;
@@ -201,6 +205,7 @@ static int read_config(const char* path, struct initrd_config* config) {
             if (*value != '\0') {
                 fprintf(stderr, "mkinitrd: %s:%d: files must be a block list\n", path,
                         line_number);
+
                 status = -1;
 
                 break;
@@ -210,6 +215,7 @@ static int read_config(const char* path, struct initrd_config* config) {
         }
         else {
             fprintf(stderr, "mkinitrd: %s:%d: unknown key %s\n", path, line_number, key);
+
             status = -1;
 
             break;
@@ -267,6 +273,7 @@ static int entry_add_with_parents(const char* source, const char* name) {
         }
 
         memcpy(parent, name, length);
+
         parent[length] = '\0';
 
         char parent_source[initrd_path_max];
@@ -352,6 +359,7 @@ static int add_path(const char* source) {
     }
 
     int            status = 0;
+
     struct dirent* entry  = NULL;
 
     while (status == 0 && (entry = readdir(directory)) != NULL) {
@@ -363,6 +371,7 @@ static int add_path(const char* source) {
         if (snprintf(child, sizeof child, "%s/%s", source, entry->d_name) >=
             (int) (sizeof child)) {
             fprintf(stderr, "mkinitrd: path is too long under %s\n", source);
+
             status = -1;
 
             break;
@@ -426,6 +435,7 @@ static int write_file_data(FILE* file, const char* source, unsigned size) {
 
     while (copied < size) {
         unsigned wanted = size - copied;
+
         if (wanted > sizeof buffer)
             wanted = (unsigned) (sizeof buffer);
 
@@ -462,7 +472,6 @@ static int write_entry(FILE* file, const struct initrd_entry* entry) {
     }
     else if (S_ISLNK(info.st_mode)) {
         const ssize_t length = readlink(entry->source, link, sizeof link);
-
         if (length < 0) {
             fprintf(stderr, "mkinitrd: cannot read link %s: %s\n", entry->source,
                     strerror(errno));
@@ -709,6 +718,7 @@ int main(int argc, char** argv) {
 
     if (fclose(archive) != 0) {
         fprintf(stderr, "mkinitrd: cannot write %s: %s\n", temporary, strerror(errno));
+
         status = -1;
     }
 
