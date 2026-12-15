@@ -7,8 +7,9 @@ static int usage(void) {
 }
 
 int main(int argc, char** argv) {
-    const char* name      = NULL;
-    int         drop_home = 0;
+    const char* name = NULL;
+
+    int drop_home = 0;
 
     for (int index = 1; index < argc; ++index) {
         if (strcmp(argv[index], "-r") == 0)

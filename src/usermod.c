@@ -3,9 +3,8 @@
 #include <grp.h>
 
 static int usage(void) {
-    fprintf(stderr,
-            "usage: usermod [-u UID] [-g GROUP] [-d HOME] [-s SHELL] "
-            "[-G GROUPS] [-c COMMENT] [-l NEWNAME] NAME\n");
+    fprintf(stderr, "usage: usermod [-u UID] [-g GROUP] [-d HOME] [-s SHELL] "
+                    "[-G GROUPS] [-c COMMENT] [-l NEWNAME] NAME\n");
 
     return SU_EXIT_USAGE;
 }
@@ -18,8 +17,9 @@ int main(int argc, char** argv) {
     const char* shell    = NULL;
     const char* extra    = NULL;
     const char* comment  = NULL;
-    unsigned    uid      = 0;
-    unsigned    gid      = 0;
+
+    unsigned uid = 0;
+    unsigned gid = 0;
 
     for (int index = 1; index < argc; ++index) {
         const char* argument = argv[index];
@@ -34,24 +34,31 @@ int main(int argc, char** argv) {
             switch (argument[1]) {
             case 'u':
                 uid = (unsigned) strtoul(value, NULL, 10);
+
                 break;
             case 'g':
                 group = value;
+
                 break;
             case 'd':
                 home = value;
+
                 break;
             case 's':
                 shell = value;
+
                 break;
             case 'G':
                 extra = value;
+
                 break;
             case 'c':
                 comment = value;
+
                 break;
             case 'l':
                 new_name = value;
+
                 break;
             }
         }
@@ -79,7 +86,6 @@ int main(int argc, char** argv) {
         }
         else {
             const struct group* entry = getgrnam(group);
-
             if (entry == NULL) {
                 fprintf(stderr, "usermod: %s: no such group\n", group);
 
@@ -90,15 +96,17 @@ int main(int argc, char** argv) {
         }
     }
 
-    char        group_storage[256] = {0};
+    char group_storage[256] = {0};
+
     const char* groups[su_account_groups_max] = {0};
-    int         group_count = 0;
+
+    int group_count = 0;
 
     if (extra != NULL) {
         snprintf(group_storage, sizeof group_storage, "%s", extra);
 
-        group_count = su_account_split_groups(group_storage, groups, su_account_groups_max);
-
+        group_count =
+            su_account_split_groups(group_storage, groups, su_account_groups_max);
         if (group_count < 0) {
             fprintf(stderr, "usermod: too many groups\n");
 

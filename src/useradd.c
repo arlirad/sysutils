@@ -1,12 +1,11 @@
 #include "accounts.h"
-
-#include <grp.h>
 #include <sys/stat.h>
 
+#include <grp.h>
+
 static int usage(void) {
-    fprintf(stderr,
-            "usage: useradd [-u UID] [-g GROUP] [-d HOME] [-s SHELL] "
-            "[-G GROUPS] [-c COMMENT] [-m] NAME\n");
+    fprintf(stderr, "usage: useradd [-u UID] [-g GROUP] [-d HOME] [-s SHELL] "
+                    "[-G GROUPS] [-c COMMENT] [-m] NAME\n");
 
     return SU_EXIT_USAGE;
 }
@@ -33,16 +32,17 @@ static int make_directories(const char* path) {
 }
 
 int main(int argc, char** argv) {
-    const char* name      = NULL;
-    const char* group     = NULL;
-    const char* home      = NULL;
-    const char* shell     = NULL;
-    const char* comment   = NULL;
-    const char* extra     = NULL;
-    unsigned    uid       = 0;
-    unsigned    gid       = 0;
-    int         have_uid  = 0;
-    int         make_home = 0;
+    const char* name    = NULL;
+    const char* group   = NULL;
+    const char* home    = NULL;
+    const char* shell   = NULL;
+    const char* comment = NULL;
+    const char* extra   = NULL;
+
+    unsigned uid       = 0;
+    unsigned gid       = 0;
+    int      have_uid  = 0;
+    int      make_home = 0;
 
     for (int index = 1; index < argc; ++index) {
         const char* argument = argv[index];
@@ -60,21 +60,27 @@ int main(int argc, char** argv) {
             case 'u':
                 uid      = (unsigned) strtoul(value, NULL, 10);
                 have_uid = 1;
+
                 break;
             case 'g':
                 group = value;
+
                 break;
             case 'd':
                 home = value;
+
                 break;
             case 's':
                 shell = value;
+
                 break;
             case 'G':
                 extra = value;
+
                 break;
             case 'c':
                 comment = value;
+
                 break;
             }
         }
@@ -102,7 +108,6 @@ int main(int argc, char** argv) {
         }
         else {
             const struct group* entry = getgrnam(group);
-
             if (entry == NULL) {
                 fprintf(stderr, "useradd: %s: no such group\n", group);
 
@@ -114,14 +119,16 @@ int main(int argc, char** argv) {
     }
 
     char group_storage[256] = {0};
+
     const char* groups[su_account_groups_max] = {0};
-    int         group_count = 0;
+
+    int group_count = 0;
 
     if (extra != NULL) {
         snprintf(group_storage, sizeof group_storage, "%s", extra);
 
-        group_count = su_account_split_groups(group_storage, groups, su_account_groups_max);
-
+        group_count =
+            su_account_split_groups(group_storage, groups, su_account_groups_max);
         if (group_count < 0) {
             fprintf(stderr, "useradd: too many groups\n");
 
@@ -156,7 +163,7 @@ int main(int argc, char** argv) {
     dbus_uint32_t assigned_gid = 0;
 
     if (!dbus_message_get_args(reply, NULL, DBUS_TYPE_UINT32, &assigned_uid,
-                              DBUS_TYPE_UINT32, &assigned_gid, DBUS_TYPE_INVALID)) {
+                               DBUS_TYPE_UINT32, &assigned_gid, DBUS_TYPE_INVALID)) {
         dbus_message_unref(reply);
 
         return SU_EXIT_FAILURE;

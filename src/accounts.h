@@ -1,7 +1,6 @@
 #pragma once
 
 #include "common.h"
-
 #include <dbus/dbus.h>
 
 /*
@@ -21,7 +20,6 @@ static inline DBusConnection* su_account_connect(const char* tool) {
     dbus_error_init(&error);
 
     DBusConnection* connection = dbus_bus_get(DBUS_BUS_SYSTEM, &error);
-
     if (connection == NULL) {
         fprintf(stderr, "%s: cannot reach the system bus: %s\n", tool,
                 error.message != NULL ? error.message : "unknown error");
@@ -41,9 +39,8 @@ static inline DBusMessage* su_account_request(const char* method) {
 }
 
 /// Sends `request` and returns the reply, or NULL after printing the error.
-static inline DBusMessage* su_account_reply(const char*     tool,
-                                            DBusConnection* connection,
-                                            DBusMessage*    request) {
+static inline DBusMessage* su_account_reply(const char* tool, DBusConnection* connection,
+                                            DBusMessage* request) {
     DBusError error;
 
     dbus_error_init(&error);
@@ -78,9 +75,8 @@ static inline void su_account_append_boolean(DBusMessageIter* iter, int value) {
     dbus_message_iter_append_basic(iter, DBUS_TYPE_BOOLEAN, &raw);
 }
 
-static inline void su_account_append_groups(DBusMessageIter* iter,
-                                            const char* const* groups,
-                                            unsigned           count) {
+static inline void su_account_append_groups(DBusMessageIter*   iter,
+                                            const char* const* groups, unsigned count) {
     DBusMessageIter array;
 
     dbus_message_iter_open_container(iter, DBUS_TYPE_ARRAY, "s", &array);
@@ -111,8 +107,7 @@ static inline int su_account_name_ok(const char* name) {
 
 /// Splits "wheel,disk" in place into `values`, returning the count or -1 when
 /// there are too many entries.
-static inline int su_account_split_groups(char* text, const char** values,
-                                          unsigned max) {
+static inline int su_account_split_groups(char* text, const char** values, unsigned max) {
     unsigned count = 0;
 
     char* start = text;
@@ -122,7 +117,6 @@ static inline int su_account_split_groups(char* text, const char** values,
             return -1;
 
         char* comma = strchr(start, ',');
-
         if (comma != NULL)
             *comma = '\0';
 
