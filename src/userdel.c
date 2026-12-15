@@ -1,7 +1,7 @@
 #include "accounts.h"
+#include <sys/stat.h>
 
 #include <dirent.h>
-#include <sys/stat.h>
 
 static const char passwd_path[] = "/etc/passwd";
 static const char group_path[]  = "/etc/group";
@@ -25,9 +25,9 @@ static int remove_tree(const char* path) {
     if (directory == NULL)
         return -1;
 
-    int            status = 0;
+    int status = 0;
 
-    struct dirent* entry  = NULL;
+    struct dirent* entry = NULL;
 
     while (status == 0 && (entry = readdir(directory)) != NULL) {
         if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
@@ -53,7 +53,7 @@ static int remove_tree(const char* path) {
 int main(int argc, char** argv) {
     const char* name = NULL;
 
-    int         drop_home = 0;
+    int drop_home = 0;
 
     for (int index = 1; index < argc; ++index) {
         if (strcmp(argv[index], "-r") == 0)

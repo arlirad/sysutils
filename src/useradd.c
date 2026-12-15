@@ -1,16 +1,15 @@
 #include "accounts.h"
+#include <sys/stat.h>
 
 #include <grp.h>
 #include <pwd.h>
-#include <sys/stat.h>
 
 static const char passwd_path[] = "/etc/passwd";
 static const char group_path[]  = "/etc/group";
 
 static int usage(void) {
-    fprintf(stderr,
-            "usage: useradd [-u UID] [-g GROUP] [-d HOME] [-s SHELL] "
-            "[-G GROUPS] [-c COMMENT] [-m] NAME\n");
+    fprintf(stderr, "usage: useradd [-u UID] [-g GROUP] [-d HOME] [-s SHELL] "
+                    "[-G GROUPS] [-c COMMENT] [-m] NAME\n");
 
     return SU_EXIT_USAGE;
 }
@@ -42,9 +41,9 @@ int main(int argc, char** argv) {
     const char* comment = "";
     const char* extra   = NULL;
 
-    unsigned    uid     = 0;
-    int         have_uid = 0;
-    int         make_home = 0;
+    unsigned uid       = 0;
+    int      have_uid  = 0;
+    int      make_home = 0;
 
     for (int index = 1; index < argc; ++index) {
         const char* argument = argv[index];
@@ -125,7 +124,7 @@ int main(int argc, char** argv) {
     unsigned gid = 0;
 
     if (group != NULL) {
-        char* end   = NULL;
+        char* end = NULL;
 
         const unsigned long value = strtoul(group, &end, 10);
 
@@ -195,8 +194,7 @@ int main(int argc, char** argv) {
                 *comma = '\0';
 
             if (*start != '\0' && su_account_join_group(group_path, start, name) != 0) {
-                fprintf(stderr, "useradd: %s: cannot add %s to the group\n", start,
-                        name);
+                fprintf(stderr, "useradd: %s: cannot add %s to the group\n", start, name);
 
                 return SU_EXIT_FAILURE;
             }

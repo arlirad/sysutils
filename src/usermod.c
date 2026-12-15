@@ -7,9 +7,8 @@ static const char passwd_path[] = "/etc/passwd";
 static const char group_path[]  = "/etc/group";
 
 static int usage(void) {
-    fprintf(stderr,
-            "usage: usermod [-u UID] [-g GROUP] [-d HOME] [-s SHELL] "
-            "[-G GROUPS] [-c COMMENT] [-l NEWNAME] NAME\n");
+    fprintf(stderr, "usage: usermod [-u UID] [-g GROUP] [-d HOME] [-s SHELL] "
+                    "[-G GROUPS] [-c COMMENT] [-l NEWNAME] NAME\n");
 
     return SU_EXIT_USAGE;
 }
@@ -22,7 +21,7 @@ static int resolve_group(const char* group, unsigned* gid) {
 
     char* line = su_account_find(text, group);
 
-    int   found = 0;
+    int found = 0;
 
     if (line != NULL) {
         *gid  = su_account_number(line, 2);
@@ -77,8 +76,8 @@ int main(int argc, char** argv) {
     const char* extra    = NULL;
     const char* comment  = NULL;
 
-    unsigned    uid      = 0;
-    int         have_uid = 0;
+    unsigned uid      = 0;
+    int      have_uid = 0;
 
     for (int index = 1; index < argc; ++index) {
         const char* argument = argv[index];
