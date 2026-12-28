@@ -135,18 +135,6 @@ printf 'built Astia sysutils:'
 for binary in "$out"/bin/*; do printf ' %s' "$(basename "$binary")"; done
 printf '\n'
 
-# The UKI stub is data, not a program.  A packaging build that carries one
-# stages it where ukify expects to find it on the installed system.
-if [ -n "${ASTIA_UKI_STUB:-}" ]; then
-    if [ ! -f "$ASTIA_UKI_STUB" ]; then
-        echo "sysutils: UKI stub missing: $ASTIA_UKI_STUB" >&2
-        exit 1
-    fi
-
-    mkdir -p "$out/lib/astia"
-    cp "$ASTIA_UKI_STUB" "$out/lib/astia/uki-stub.efi"
-fi
-
 # The default tool configurations are data too; packaging installs them
 # under /etc so the tools have inputs on an installed system.
 mkdir -p "$out/etc"
