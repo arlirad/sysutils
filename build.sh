@@ -92,7 +92,7 @@ toolchain_revision=$(
 for source in "$root"/src/*.c; do
     name=$(basename "$source" .c)
     case "$name" in
-    useradd|usermod|userdel)
+    passwd|useradd|usermod|userdel)
         [ -n "$dbus_library" ] || continue
         ;;
     esac
