@@ -75,6 +75,20 @@ static inline void su_account_append_boolean(DBusMessageIter* iter, int value) {
     dbus_message_iter_append_basic(iter, DBUS_TYPE_BOOLEAN, &raw);
 }
 
+static inline void su_account_append_bytes(DBusMessageIter* iter, const char* text) {
+    DBusMessageIter array;
+
+    dbus_message_iter_open_container(iter, DBUS_TYPE_ARRAY, "y", &array);
+
+    for (const char* cursor = text; *cursor != '\0'; ++cursor) {
+        const unsigned char byte = (unsigned char) *cursor;
+
+        dbus_message_iter_append_basic(&array, DBUS_TYPE_BYTE, &byte);
+    }
+
+    dbus_message_iter_close_container(iter, &array);
+}
+
 static inline void su_account_append_groups(DBusMessageIter*   iter,
                                             const char* const* groups, unsigned count) {
     DBusMessageIter array;
